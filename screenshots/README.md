@@ -1,58 +1,50 @@
 # Golden frames — how each one is made
 
-Every frame here is reproducible from the CLI: `just shot-desktop` / `just shot-window` freeze
-the clock at 20:36, so "AE=0 against yesterday" means something. Run from `firmware/` after
-`just build-desktop`.
+**The recipes live in [`firmware/tests/golden/scenes.txt`](../firmware/tests/golden/scenes.txt)**,
+one line per frame (`name  panel|window  harness flags`). From `firmware/`:
 
-Two forms:
+```sh
+just golden-check            # render every scene, compare with the PNGs here
+just golden-check chat menu  # just those scenes
+just golden-update           # re-render, rewrite only the frames that changed
+just check                   # unit tests + golden-check (what CI runs)
+```
 
-- **just** — `just shot-desktop <screen> [cycledir cyclen] [activate] [menustyle]`
-  and `just shot-window <screen> [press]`. These write the PNG straight into this folder.
-- **binary** — `./build-host/dumbphone-desktop --shot /tmp/x.ppm <flags> --no-server`
-  followed by `magick /tmp/x.ppm <frame>.png`. Needed for the states the justfile has no
-  argument for (`--key`, `--swipe`, `--tap`).
+What makes them reproducible on any machine:
 
-Panel frames (`shot-desktop`, 320×480 device pixels — these are the golden diffs):
+- **The clock is frozen** at 20:36 in shot mode.
+- **The chat data is pinned** to `firmware/fixtures/chats.sample.json` (invented names, including
+  a Hebrew + emoji row) through `DUMBPHONE_CHAT_DATA`. A private `host/data/chats.json` never
+  reaches a golden frame; run the simulator normally to see your own chats.
+- **Panel frames compare exactly.** They are LVGL's software render, bit-identical across
+  machines. **Window frames allow ±1 per channel**: they scale the panel into the bezel through
+  SDL, and SDL versions round that scale differently.
+
+A failing frame leaves its render and a diff mask in `firmware/build-host/golden-diff/`. Every
+rewritten PNG is a visible change: look at it before committing.
+
+Panel frames (320×480 device pixels):
 
 | Frame | State |
 |---|---|
-| `home` | `--screen home` (the real HOME screen — wallpaper + widgets) |
-| `chat` | `--screen chat` (Messaging, reached from the main menu) |
-| `family` / `unread` / `favorites` / `archived` | `--screen chat --cycle right 1..4` |
-| `menu` | `--screen menu` |
-| `menu-calls` / `menu-settings` | `--screen menu --cycle right 1` / `... 3` |
-| `menu-grid` / `menu-grid-maps` | `--screen menu --menu-style grid [--cycle right 2]` |
-| `settings` / `settings-grid` | `--screen settings [--menu-style grid]` |
-| `speeddials` / `heldpress` / `callhist` / `contacts` / `lock` / `stub` | `--screen <name>` |
-| `speeddials-cycled` / `heldpress-cycled` | `--screen <name> --activate 1` |
-| `speeddial-mom` | `--screen home --key digit-1` (T9 1 dials the seeded "Mom" — T9 dialing lives on HOME) |
-| `call-key` | `--screen home --key call` (the CALL key opens Calls from HOME) |
-| `lock-from-chat` | `--screen chat --key end 2` |
-| `callhist-from-menu` | `--screen menu --cycle right 1 --activate 1` |
-| `chat-hebrew` | `--screen chat --key down 8` (selects the Hebrew row) |
-| `swipe-scroll` | `--screen chat --swipe up 120` |
-| `swipe-chat` / `swipe-menu` | `--screen chat|menu --swipe left 120` |
-| `tap-row3` | `--screen chat --tap 160 217` |
-| `key-down` | `--screen chat --key down` |
-| `options-home` / `options-menu` / `options-callhist` | `--screen <name> --key shoulder-l` (`home` is the real HOME screen, not the chat list) |
-| `options-exec` | `--screen chat --key shoulder-l --key ok` |
-| `options-grid` | `--screen menu --key shoulder-l --key down --key ok` |
-| `browser-viewport` | a live capture of `just run-desktop`'s web viewport — not reproducible |
+| `home` | the real HOME screen (wallpaper + widgets; UNREAD counts the sample chats) |
+| `chat` / `family` / `unread` / `favorites` / `archived` | Messaging, category strip cycled 0..4 |
+| `chat-hebrew` | `--key down 8` selects the Hebrew row (RTL + emoji) |
+| `key-down` / `tap-row3` / `swipe-scroll` / `swipe-chat` | selection by key, tap, drag, sideways swipe |
+| `lock-from-chat` | END ×2 from the chat list |
+| `menu` / `menu-calls` / `menu-settings` / `menu-grid` / `menu-grid-maps` / `swipe-menu` | main menu, both styles |
+| `callhist-from-menu` | CALLS category, CENTER |
+| `settings` / `settings-grid` / `speeddials` / `heldpress` / `callhist` / `contacts` / `lock` / `stub` | each page as built |
+| `speeddials-cycled` / `heldpress-cycled` | one CENTER press on the first row |
+| `speeddial-mom` / `call-key` | T9 1 and CALL from HOME |
+| `heldpress-action` | SHOULDER-L held 700 ms on HOME (seeded to New Message) |
+| `options-home` / `options-menu` / `options-callhist` / `options-exec` / `options-grid` | the SHOULDER-L sidebar, open and executed |
+| `browser-viewport` | a live capture of the web viewport: not reproducible, not checked |
 
-Composed frames (`shot-window`, bezel + panel, `--scale 1`): `window-chat`, `window-menu`,
-`window-chat-digit-5` (`--press digit-5`, the 5 key held). These exercise the **host display
-backend** (`host/src/hal_sdl_display.c`: region compose/present, scaling, held keys), which no
-panel frame covers — re-shoot them after touching that file or `host/src/bezel.c`.
+Composed frames (bezel + panel, `--scale 1`): `window-chat`, `window-menu`, `window-chat-digit-5`
+(the 5 key held). These are the only check on the **host display backend**
+(`host/src/hal_sdl_display.c`: region compose/present, scaling, held keys) and on `bezel.c`.
 
-Regenerate everything above, then compare pixels (not bytes: magick re-encodes):
-
-```sh
-python3 -c "from PIL import Image,ImageChops;print(ImageChops.difference(
-  Image.open('a.png').convert('RGB'),Image.open('b.png').convert('RGB')).getbbox())"
-```
-
-A non-`None` box means the frame really changed — decide whether that was intended before
-committing it.
-
-**Adding a frame needs `git add -f`:** the home-directory repo ignores `*.png` globally, so a
-plain `git add` reports "ignored" and the frame silently never reaches the commit.
+**Adding a frame:** add a line to `scenes.txt`, run `just golden-update <name>`, look at the PNG,
+and commit it with `git add -f`. The home-directory repo ignores `*.png` globally, so a plain
+`git add` silently skips it.

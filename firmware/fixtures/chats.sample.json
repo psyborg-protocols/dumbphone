@@ -9,9 +9,10 @@
     { "name": "Jordan",          "last": "[image]",                   "time": "16:22" },
     { "name": "Taylor",          "last": "Sounds good, thanks!",      "time": "15:09", "mine": true },
     { "name": "Five-a-side",     "last": "Pitch is booked for Tue",   "time": "13:55", "group": true },
+    { "name": "קבוצת הורים",     "last": "מחר אין לימודים 🎉",          "time": "12:47", "unread": 5, "group": true },
     { "name": "Dad",             "last": "Did the parcel arrive?",    "time": "11:30", "unread": 2, "family": true },
     { "name": "Neighbourhood",   "last": "Lost cat near the park",    "time": "09:14", "group": true },
-    { "name": "Riley",           "last": "See you tomorrow",          "time": "yest" },
+    { "name": "Riley",           "last": "See you tomorrow 👋",        "time": "yest" },
     { "name": "Dentist",         "last": "Reminder: Thu 10:00",       "time": "yest" }
   ],
   "archived_count": 4

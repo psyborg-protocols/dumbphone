@@ -1,0 +1,49 @@
+# Desktop simulator: build, host unit tests, golden frames.
+# Device: the ESP-IDF build for esp32s3.
+#
+# Golden frames are rendered with the committed sample chats
+# (firmware/fixtures/chats.sample.json), so they match on any machine: panel
+# frames exactly, window frames within +/-1 per channel (SDL scaling).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config just libsdl2-dev libjpeg-dev python3-pil
+
+      - name: Build, unit tests, golden frames
+        working-directory: firmware
+        run: just check
+
+      - name: Upload golden diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-diff
+          path: firmware/build-host/golden-diff/
+          if-no-files-found: ignore
+
+  esp32s3:
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.5.6   # the version AGENTS.md pins
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: idf.py build
+        working-directory: firmware
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py set-target esp32s3
+          idf.py build

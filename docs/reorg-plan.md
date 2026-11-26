@@ -20,13 +20,10 @@ small fixes in §2 come with a PR. The steps in §3 are suggestions with no work
   are correct in the private layout, where the docs sit at the root. References to
   `ESP32 phone.txt`, `relay/`, `datasheets/` and `transcripts/` point at things deliberately left
   out of the mirror. Don't "fix" either.
-- **Verify the §2 PR before building on it.** It was written on a machine without LVGL or SDL, and
-  was only compile-checked against a stand-in LVGL header. Before relying on it:
-  1. Run `just build-desktop`. It must finish with 0 warnings.
-  2. Re-shoot the frames from `screenshots/README.md` and confirm they're AE=0. No frame should
-     change: none of them goes through the two navigation paths that were fixed.
-  3. Delete the generated `firmware/sdkconfig`, then run `just build-s3` and `just run-qemu`.
-     It must still boot with PSRAM on.
+- **The §2 PR (#6) has since been verified** on Ubuntu 26.04 (LVGL v9.4.0, SDL 2.32): 0 warnings;
+  all 40 golden scenes pixel-identical to `fb9b676`; both bugs reproduced on `fb9b676` and fixed
+  on the PR. A scripted repro (HOME > menu > Settings > Speed Dials > options > Settings > DOWN)
+  needs more than four `--key` entries, which the harness used to drop silently. R1 fixes that.
 
 ---
 
@@ -70,17 +67,25 @@ already open, instead of stacking a second copy.
 Each step is sized to land as its own PR. Every step keeps the golden frames AE=0, unless the PR
 names the frames that change.
 
-### R1 — Safety net. *Before Stage 0.*
+### R1 — Safety net. *Before Stage 0.* — **built (branch `r1/safety-net`, stacked on #6)**
 Stage 0 touches every layout constant, so it is the riskiest change on the roadmap to make by
-eye.
-- Turn the `screenshots/README.md` table into a `scenes.txt` (frame name → harness flags).
-  `just golden-check` renders every scene and compares it against the committed PNGs.
-  `just golden-update` rewrites them. Include the window frames, which review 26b §7.1 says are
-  the only check on the compose path.
-- Wire `just test-host`. The first test is `ui_text`'s direction rule (review 26b §6 calls it the
-  cheapest first test).
-- CI: `build-desktop` under `SDL_VIDEODRIVER=dummy`, then `golden-check`, then `idf.py build` in
-  the `espressif/idf:v5.5` container.
+eye. What landed:
+- `firmware/tests/golden/scenes.txt`: all 40 reproducible frames as one recipe line each. That
+  includes `heldpress-action`, which had no recipe and was stale (it still showed the pre-§12
+  softkey bar).
+- `just golden-check` / `just golden-update` (`tools/golden.py`): panel frames are compared
+  exactly, window frames within ±1 per channel (SDL's scaling rounds differently between
+  versions), and diffs land in `build-host/golden-diff/`.
+- Golden runs pin the chat data to `fixtures/chats.sample.json` via `DUMBPHONE_CHAT_DATA`, so a
+  frame is the same on every machine and no private chat names reach the public screenshots. The
+  14 frames that show chat data were re-rendered from the sample. It gained a Hebrew + emoji row
+  at index 8, so `chat-hebrew` still tests RTL.
+- The harness's `--key` / `--swipe` / `--tap` sequences held 4 entries and silently dropped the
+  rest. They now hold 16, and overflowing is an error.
+- `just test-host`: plain-C unit tests (`tests/unit/`) for `ui_text`'s direction rule and the chat
+  JSON loader. `just check` runs both checks.
+- CI (`.github/workflows/ci.yml`): Ubuntu 24.04 runs `just check`; `espressif/idf:v5.5.6` runs
+  `idf.py build`. `.github/` is mirror-root only, so the publish step has to keep it.
 
 ### R2 — Port seam. *Fold into Stage 0.*
 Stage 0 (spec §15) rewrites exactly the code that should leave `ui/`. `ui_shell.c` still owns

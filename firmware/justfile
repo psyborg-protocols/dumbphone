@@ -8,6 +8,11 @@
 # of it out of the global login profile so bare `python3` stays the system
 # interpreter.
 
+# Recipes run under bash, not the system `sh`: ESP-IDF's export.sh (sourced by
+# env.sh) needs bash, and `sh` is dash on Debian/Ubuntu, where sourcing it
+# fails silently and leaves idf.py off PATH (exit 127).
+set shell := ["bash", "-c"]
+
 # Resolved from this file's own directory, so the clone can live anywhere.
 idf_export := justfile_directory() + "/env.sh"
 
@@ -91,7 +96,7 @@ build-web:
 # selecting/executing whatever row sits there.
 shot-desktop screen="chat" cycledir="none" cyclen="0" activate="0" menustyle="auto": build-desktop
     @mkdir -p ../screenshots build-host/shots
-    ./build-host/dumbphone-desktop --shot build-host/shots/{{screen}}.ppm --screen {{screen}}{{ if cycledir != "none" { " --cycle " + cycledir + " " + cyclen } else { "" } }}{{ if activate != "0" { " --activate " + activate } else { "" } }}{{ if menustyle != "auto" { " --menu-style " + menustyle } else { "" } }}
+    DUMBPHONE_CHAT_DATA=fixtures/chats.sample.json ./build-host/dumbphone-desktop --shot build-host/shots/{{screen}}.ppm --screen {{screen}}{{ if cycledir != "none" { " --cycle " + cycledir + " " + cyclen } else { "" } }}{{ if activate != "0" { " --activate " + activate } else { "" } }}{{ if menustyle != "auto" { " --menu-style " + menustyle } else { "" } }}
     @if command -v magick >/dev/null 2>&1; then \
         magick build-host/shots/{{screen}}.ppm ../screenshots/{{ if menustyle == "auto" { screen } else { screen + "-" + menustyle } }}.png; \
         echo "wrote ../screenshots/{{ if menustyle == "auto" { screen } else { screen + "-" + menustyle } }}.png"; \
@@ -105,7 +110,7 @@ shot-desktop screen="chat" cycledir="none" cyclen="0" activate="0" menustyle="au
 # The file name records both, e.g. window-chat-soft-right.png (MENU held, menu open).
 shot-window screen="chat" press="none": build-desktop
     @mkdir -p ../screenshots build-host/shots
-    ./build-host/dumbphone-desktop --shot-win build-host/shots/window.ppm --screen {{screen}} --press {{press}} --scale {{window_scale}}
+    DUMBPHONE_CHAT_DATA=fixtures/chats.sample.json ./build-host/dumbphone-desktop --shot-win build-host/shots/window.ppm --screen {{screen}} --press {{press}} --scale {{window_scale}}
     @if command -v magick >/dev/null 2>&1; then \
         magick build-host/shots/window.ppm ../screenshots/window-{{ if press == "none" { screen } else { screen + "-" + press } }}.png; \
         echo "wrote ../screenshots/window-{{ if press == "none" { screen } else { screen + "-" + press } }}.png"; \
@@ -116,9 +121,26 @@ shot-window screen="chat" press="none": build-desktop
 # Alias kept for harness-setup.md's vocabulary.
 build-host: build-desktop
 
-# Host unit tests: next phase (Unity/CMock), nothing to run yet.
-test-host:
-    @echo "not wired yet: host unit tests (Unity/CMock)"
+# Host unit tests (tests/unit/): display-free logic, plain C, no framework.
+test-host: build-desktop
+    ./build-host/dumbphone-tests
+
+# Golden frames: render every scene in tests/golden/scenes.txt and compare it
+# with ../screenshots/<name>.png (panel frames exact, window frames +/-1).
+# Chat data is pinned to fixtures/chats.sample.json, so the result does not
+# depend on anyone's host/data/chats.json. Failures leave the render and a
+# diff mask in build-host/golden-diff/. Limit to some scenes: `just
+# golden-check chat menu`.
+golden-check *names: build-desktop
+    python3 tools/golden.py check {{names}}
+
+# Re-render the golden frames and rewrite the PNGs that changed. Review the
+# diff before committing: every rewritten frame is a visible change.
+golden-update *names: build-desktop
+    python3 tools/golden.py update {{names}}
+
+# Everything CI runs for the desktop side.
+check: test-host golden-check
 
 # ---- housekeeping --------------------------------------------------------
 

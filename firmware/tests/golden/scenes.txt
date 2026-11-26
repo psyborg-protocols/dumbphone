@@ -1,0 +1,55 @@
+# Golden frames: one line per committed screenshot in ../../../screenshots/.
+#
+#   <name>  <panel|window>  <harness flags...>
+#
+# `panel` frames are the 320x480 device pixels (--shot); `window` frames are
+# the composed bezel + panel (--shot-win) and are the only check on the host
+# display backend. tools/golden.py adds the output path and --no-server, and
+# pins the chat data to fixtures/chats.sample.json so a frame renders the same
+# on every machine. browser-viewport.png is a live capture and is not listed.
+
+home                 panel   --screen home
+chat                 panel   --screen chat
+family               panel   --screen chat --cycle right 1
+unread               panel   --screen chat --cycle right 2
+favorites            panel   --screen chat --cycle right 3
+archived             panel   --screen chat --cycle right 4
+chat-hebrew          panel   --screen chat --key down 8
+key-down             panel   --screen chat --key down
+tap-row3             panel   --screen chat --tap 160 217
+swipe-scroll         panel   --screen chat --swipe up 120
+swipe-chat           panel   --screen chat --swipe left 120
+lock-from-chat       panel   --screen chat --key end 2
+
+menu                 panel   --screen menu
+menu-calls           panel   --screen menu --cycle right 1
+menu-settings        panel   --screen menu --cycle right 3
+menu-grid            panel   --screen menu --menu-style grid
+menu-grid-maps       panel   --screen menu --menu-style grid --cycle right 2
+swipe-menu           panel   --screen menu --swipe left 120
+callhist-from-menu   panel   --screen menu --cycle right 1 --activate 1
+
+settings             panel   --screen settings
+settings-grid        panel   --screen settings --menu-style grid
+speeddials           panel   --screen speeddials
+speeddials-cycled    panel   --screen speeddials --activate 1
+heldpress            panel   --screen heldpress
+heldpress-cycled     panel   --screen heldpress --activate 1
+callhist             panel   --screen callhist
+contacts             panel   --screen contacts
+lock                 panel   --screen lock
+stub                 panel   --screen stub
+
+speeddial-mom        panel   --screen home --key digit-1
+call-key             panel   --screen home --key call
+heldpress-action     panel   --screen home --hold 700 --key shoulder-l
+
+options-home         panel   --screen home --key shoulder-l
+options-menu         panel   --screen menu --key shoulder-l
+options-callhist     panel   --screen callhist --key shoulder-l
+options-exec         panel   --screen chat --key shoulder-l --key ok
+options-grid         panel   --screen menu --key shoulder-l --key down --key ok
+
+window-chat          window  --screen chat --scale 1
+window-menu          window  --screen menu --scale 1
+window-chat-digit-5  window  --screen chat --press digit-5 --scale 1

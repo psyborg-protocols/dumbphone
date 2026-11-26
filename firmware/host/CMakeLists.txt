@@ -121,3 +121,19 @@ target_link_libraries(dumbphone-desktop PRIVATE
     pthread
     m
 )
+
+# ---- host unit tests (`just test-host`) ----------------------------------
+# Display-free logic only; screens are covered by the golden frames
+# (`just golden-check`). Plain C, no test framework: tests/unit/test_main.c.
+add_executable(dumbphone-tests
+    ${FW_DIR}/tests/unit/test_main.c
+    ${FW_DIR}/ui/ui_text.c
+    src/chat_source_json.c
+)
+target_include_directories(dumbphone-tests PRIVATE ${FW_DIR} ${FW_DIR}/ui)
+target_compile_definitions(dumbphone-tests PRIVATE
+    CHAT_DATA_PATH="/nonexistent/chats.json"
+    CHAT_SAMPLE_PATH="${FW_DIR}/fixtures/chats.sample.json"
+    FIXTURE_CHATS="${FW_DIR}/fixtures/chats.sample.json"
+)
+target_link_libraries(dumbphone-tests PRIVATE lvgl m)

@@ -184,7 +184,11 @@ typedef struct {
     int         n;   /* full presses of this key */
 } key_seq_t;
 
-static key_seq_t g_key_seq[4];
+/* Sequence capacity for --key / --swipe / --tap. Exceeding it is an error,
+ * never a silent drop: a dropped input makes a golden frame lie. */
+#define SEQ_MAX 16
+
+static key_seq_t g_key_seq[SEQ_MAX];
 static int       g_key_seq_n = 0;
 
 /* Swipes to inject in shot mode: repeated --swipe builds a sequence so one
@@ -195,7 +199,7 @@ typedef struct {
     int         dist;   /* drag distance in panel px (default 120) */
 } swipe_seq_t;
 
-static swipe_seq_t g_swipe_seq[4];
+static swipe_seq_t g_swipe_seq[SEQ_MAX];
 static int         g_swipe_seq_n = 0;
 
 /* Taps to inject in shot mode: repeated --tap x y builds a sequence of
@@ -204,7 +208,7 @@ typedef struct {
     int x, y;   /* panel pixels */
 } tap_seq_t;
 
-static tap_seq_t g_tap_seq[4];
+static tap_seq_t g_tap_seq[SEQ_MAX];
 static int       g_tap_seq_n = 0;
 
 /* One deterministic swipe through the HAL touch path: DOWN, N slow MOVE
@@ -303,6 +307,9 @@ int main(int argc, char **argv)
                 g_key_seq[g_key_seq_n].name = key_name;
                 g_key_seq[g_key_seq_n].n = n;
                 g_key_seq_n++;
+            } else {
+                fprintf(stderr, "[main] more than %d --key entries\n", SEQ_MAX);
+                return 2;
             }
         } else if (!strcmp(argv[i], "--activate") && i + 1 < argc) {
             activate_n = atoi(argv[++i]);
@@ -316,6 +323,9 @@ int main(int argc, char **argv)
                 g_swipe_seq[g_swipe_seq_n].dir = swipe_dir;
                 g_swipe_seq[g_swipe_seq_n].dist = dist;
                 g_swipe_seq_n++;
+            } else {
+                fprintf(stderr, "[main] more than %d --swipe entries\n", SEQ_MAX);
+                return 2;
             }
         } else if (!strcmp(argv[i], "--tap") && i + 2 < argc) {
             tap_x = atoi(argv[++i]);
@@ -324,6 +334,9 @@ int main(int argc, char **argv)
                 g_tap_seq[g_tap_seq_n].x = tap_x;
                 g_tap_seq[g_tap_seq_n].y = tap_y;
                 g_tap_seq_n++;
+            } else {
+                fprintf(stderr, "[main] more than %d --tap entries\n", SEQ_MAX);
+                return 2;
             }
         } else if (!strcmp(argv[i], "--hold") && i + 1 < argc) {
             hold_ms = atoi(argv[++i]);

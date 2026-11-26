@@ -165,10 +165,18 @@ int ui_chat_source_load(ui_chat_list_t *out)
     }
     memset(out, 0, sizeof *out);
 
-    /* Real data first (host/data/chats.json, git-ignored), then the committed
-     * sample with invented names, so a fresh clone is never empty. */
+    /* DUMBPHONE_CHAT_DATA pins the source outright (tools/golden.py uses it so
+     * golden frames never depend on private data). Otherwise: real data first
+     * (host/data/chats.json, git-ignored), then the committed sample with
+     * invented names, so a fresh clone is never empty. */
     char *text = NULL;
-    if (load_file(CHAT_DATA_PATH, &text) != 0) {
+    const char *pinned = getenv("DUMBPHONE_CHAT_DATA");
+    if (pinned && pinned[0]) {
+        if (load_file(pinned, &text) != 0) {
+            fprintf(stderr, "[chats] cannot read DUMBPHONE_CHAT_DATA=%s\n", pinned);
+            return -1;
+        }
+    } else if (load_file(CHAT_DATA_PATH, &text) != 0) {
         if (load_file(CHAT_SAMPLE_PATH, &text) != 0) {
             fprintf(stderr, "[chats] cannot read %s or %s\n",
                     CHAT_DATA_PATH, CHAT_SAMPLE_PATH);
